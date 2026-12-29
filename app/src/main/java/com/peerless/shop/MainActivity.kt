@@ -14,8 +14,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
 
-    // Peerless Shop-এর স্থায়ী ফ্রি Cloudflare Workers লিংক
-    private val TARGET_URL = "https://noisy-union-b031.peerless906.workers.dev"
+    // Peerless Shop-এর Cloudflare Pages লিংক
+    private val TARGET_URL = "https://index-81u.pages.dev/"
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
