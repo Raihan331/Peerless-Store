@@ -1,0 +1,69 @@
+name: Build Signed APK & Keystore ZIP
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Ensure app directory exists
+        run: mkdir -p app
+
+      - name: Setup Keystore (Decode Secret or Generate New)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "KEYSTORE_BASE64 পাওয়া গেছে, ডিকোড করা হচ্ছে..."
+            echo "$KEYSTORE_BASE64" | base64 --decode > app/release.keystore
+          else
+            echo "নতুন release.keystore তৈরি করা হচ্ছে..."
+            keytool -genkeypair -v \
+              -keystore app/release.keystore \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$KEYSTORE_PASSWORD" \
+              -keypass "$KEY_PASSWORD" \
+              -dname "CN=Peerless, OU=Store, O=Peerless, L=Dhaka, S=Dhaka, C=BD"
+          fi
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+
+      - name: Pack APK and Keystore into one ZIP
+        run: |
+          mkdir -p output_bundle
+          cp app/build/outputs/apk/release/app-release.apk output_bundle/
+          cp app/release.keystore output_bundle/
+          cd output_bundle && zip -r ../Peerless-App-And-Keystore.zip .
+
+      - name: Upload Combined ZIP Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Peerless-App-And-Keystore
+          path: Peerless-App-And-Keystore.zip
