@@ -1,4 +1,4 @@
-name: Build Signed APK & Keystore ZIP
+name: Build Signed Release APK
 
 on:
   push:
@@ -24,31 +24,16 @@ jobs:
         with:
           gradle-version: '8.4'
 
-      - name: Ensure app directory exists
-        run: mkdir -p app
-
-      - name: Setup Keystore (Decode Secret or Generate New)
+      - name: Decode Keystore from Secret
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "KEYSTORE_BASE64 পাওয়া গেছে, ডিকোড করা হচ্ছে..."
-            echo "$KEYSTORE_BASE64" | base64 --decode > app/release.keystore
-          else
-            echo "নতুন release.keystore তৈরি করা হচ্ছে..."
-            keytool -genkeypair -v \
-              -keystore app/release.keystore \
-              -alias "$KEY_ALIAS" \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -storepass "$KEYSTORE_PASSWORD" \
-              -keypass "$KEY_PASSWORD" \
-              -dname "CN=Peerless, OU=Store, O=Peerless, L=Dhaka, S=Dhaka, C=BD"
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Error: KEYSTORE_BASE64 secret is missing!"
+            exit 1
           fi
+          mkdir -p app
+          echo "$KEYSTORE_BASE64" | base64 --decode > app/release.keystore
 
       - name: Build Release APK
         env:
@@ -57,15 +42,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease
 
-      - name: Pack APK and Keystore into one ZIP
-        run: |
-          mkdir -p output_bundle
-          cp app/build/outputs/apk/release/app-release.apk output_bundle/
-          cp app/release.keystore output_bundle/
-          cd output_bundle && zip -r ../Peerless-App-And-Keystore.zip .
-
-      - name: Upload Combined ZIP Artifact
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: Peerless-App-And-Keystore
-          path: Peerless-App-And-Keystore.zip
+          name: Peerless-Shop-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
