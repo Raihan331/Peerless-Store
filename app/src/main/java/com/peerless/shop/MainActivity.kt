@@ -25,14 +25,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: SharedPreferences
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
-    // Peerless Shop (Store App)-এর লিংক
+    // ওয়েবসাইটের লিংক
     private val TARGET_URL = "https://index-81u.pages.dev"
 
-    // Preferences keys (Admin App থেকে আলাদা রাখা হয়েছে)
+    // Preferences keys
     private val PREF_NAME = "peerless_shop_prefs"
     private val KEY_NIGHT_MODE = "night_mode"
     private val KEY_LOCK_ENABLED = "lock_enabled"
     private val KEY_APP_PASSWORD = "app_password"
+
+    // লক ট্র্যাকিং ভেরিয়েবল
+    private var isUnlocked = false
+    private var isLockDialogShowing = false
+    private var isPageLoaded = false
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -187,23 +192,34 @@ class MainActivity : AppCompatActivity() {
         val btnMargin = (16 * resources.displayMetrics.density).toInt()
         val btnParams = FrameLayout.LayoutParams(btnSize, btnSize).apply {
             gravity = Gravity.BOTTOM or Gravity.END
-            // নিচের নেভিগেশন বারের ওপরে রাখার জন্য মার্জিন দেওয়া হয়েছে
             setMargins(btnMargin, btnMargin, btnMargin, btnMargin + (56 * resources.displayMetrics.density).toInt())
         }
         rootLayout.addView(settingsButton, btnParams)
 
         setContentView(rootLayout)
+    }
 
-        // পাসওয়ার্ড প্রোটেকশন চালু থাকলে প্রথমে লক ডায়ালগ দেখাবে
+    override fun onResume() {
+        super.onResume()
         val isLockEnabled = prefs.getBoolean(KEY_LOCK_ENABLED, false)
         val savedPassword = prefs.getString(KEY_APP_PASSWORD, "") ?: ""
 
-        if (isLockEnabled && savedPassword.isNotEmpty()) {
+        if (isLockEnabled && savedPassword.isNotEmpty() && !isUnlocked && !isLockDialogShowing) {
             webView.visibility = View.INVISIBLE
             showLockScreen(savedPassword)
         } else {
-            webView.loadUrl(TARGET_URL)
+            webView.visibility = View.VISIBLE
+            if (!isPageLoaded) {
+                webView.loadUrl(TARGET_URL)
+                isPageLoaded = true
+            }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // অ্যাপ থেকে বের হয়ে গেলে বা স্ক্রিন অফ হলে আবার লক হয়ে যাবে
+        isUnlocked = false
     }
 
     // পেজ লোড হলে নাইট মোড ফিল্টার অ্যাপ্লাই করা
@@ -231,6 +247,7 @@ class MainActivity : AppCompatActivity() {
 
     // অ্যাপ ওপেন করার সময় নিজস্ব পাসওয়ার্ড লক স্ক্রিন
     private fun showLockScreen(savedPassword: String) {
+        isLockDialogShowing = true
         val input = EditText(this).apply {
             hint = "পাসওয়ার্ড লিখুন"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -243,16 +260,24 @@ class MainActivity : AppCompatActivity() {
             .setView(input)
             .setCancelable(false)
             .setPositiveButton("আনলক", null)
-            .setNegativeButton("বের হয়ে যান") { _, _ -> finish() }
+            .setNegativeButton("বের হয়ে যান") { _, _ ->
+                isLockDialogShowing = false
+                finish()
+            }
             .create()
 
         dialog.setOnShowListener {
             val unlockBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             unlockBtn.setOnClickListener {
                 if (input.text.toString() == savedPassword) {
+                    isUnlocked = true
+                    isLockDialogShowing = false
                     dialog.dismiss()
                     webView.visibility = View.VISIBLE
-                    webView.loadUrl(TARGET_URL)
+                    if (!isPageLoaded) {
+                        webView.loadUrl(TARGET_URL)
+                        isPageLoaded = true
+                    }
                 } else {
                     input.error = "ভুল পাসওয়ার্ড!"
                 }
