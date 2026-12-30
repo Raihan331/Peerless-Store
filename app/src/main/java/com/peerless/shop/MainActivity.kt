@@ -1,4 +1,4 @@
-package com.peerless.admin
+package com.peerless.shop
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -25,10 +25,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: SharedPreferences
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
-    private val TARGET_URL = "https://noisy-union-b031.peerless906.workers.dev/admin.html"
+    // Peerless Shop (Store App)-এর লিংক
+    private val TARGET_URL = "https://index-81u.pages.dev"
 
-    // Preferences keys
-    private val PREF_NAME = "peerless_admin_prefs"
+    // Preferences keys (Admin App থেকে আলাদা রাখা হয়েছে)
+    private val PREF_NAME = "peerless_shop_prefs"
     private val KEY_NIGHT_MODE = "night_mode"
     private val KEY_LOCK_ENABLED = "lock_enabled"
     private val KEY_APP_PASSWORD = "app_password"
@@ -84,6 +85,8 @@ class MainActivity : AppCompatActivity() {
                 val url = request?.url?.toString() ?: return false
                 if (url.startsWith("https://wa.me") ||
                     url.startsWith("whatsapp:") ||
+                    url.startsWith("https://t.me") ||
+                    url.startsWith("tg:") ||
                     url.startsWith("tel:") ||
                     url.startsWith("mailto:")
                 ) {
@@ -184,7 +187,8 @@ class MainActivity : AppCompatActivity() {
         val btnMargin = (16 * resources.displayMetrics.density).toInt()
         val btnParams = FrameLayout.LayoutParams(btnSize, btnSize).apply {
             gravity = Gravity.BOTTOM or Gravity.END
-            setMargins(btnMargin, btnMargin, btnMargin, btnMargin + (40 * resources.displayMetrics.density).toInt())
+            // নিচের নেভিগেশন বারের ওপরে রাখার জন্য মার্জিন দেওয়া হয়েছে
+            setMargins(btnMargin, btnMargin, btnMargin, btnMargin + (56 * resources.displayMetrics.density).toInt())
         }
         rootLayout.addView(settingsButton, btnParams)
 
@@ -234,7 +238,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("🔒 Peerless Admin লকড")
+            .setTitle("🔒 Peerless Shop লকড")
             .setMessage("অ্যাপে প্রবেশ করতে আপনার পাসওয়ার্ড দিন:")
             .setView(input)
             .setCancelable(false)
